@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bilik Foto Berdua</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,600&family=Poppins:wght@400;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+body{background:radial-gradient(circle at 50% 0,#671a1f,#2a080a 75%) fixed #2a080a;color:#f4efe6;font:15px/1.6 Poppins,system-ui,sans-serif;min-height:100vh;padding:24px 16px}
+main{max-width:420px;margin:auto;text-align:center}
+section{display:flex;flex-direction:column;gap:12px;margin-top:20px}
+[hidden]{display:none!important}
+h1,h2{font-family:"Cormorant Garamond",serif;font-style:italic;color:#e7c983;line-height:1.1}
+h1{font-size:2.8rem}
+input,button,.tombol{font:inherit;width:100%;min-width:0;padding:12px;border-radius:12px;border:1px solid #c9a45c80;background:#ffffff14;color:inherit;text-align:center;text-decoration:none}
+button,.tombol{display:block;cursor:pointer;font-weight:600}
+.utama{background:#d5b06a;color:#2a080a}
+[aria-pressed=true]{background:#f4efe6;color:#3b0d10}
+.baris{display:flex;gap:8px}
+a{color:#e7c983}
+ol{text-align:left;padding-left:20px}
+#kamera{position:relative;display:flex;border:8px solid #f4efe6;border-radius:8px;overflow:hidden;background:#000}
+#kamera video{width:100%;aspect-ratio:4/3;object-fit:cover;transform:scaleX(-1)}
+#kamera #vDia{display:none}
+#kamera.duet video{width:50%;aspect-ratio:2/3}
+#kamera.duet #vDia{display:block}
+#kamera.kilat{filter:brightness(2.5)}
+#hitung{position:absolute;inset:0;display:grid;place-items:center;font:italic 600 7rem "Cormorant Garamond",serif;text-shadow:0 4px 20px #000}
+.slot{height:22px;border-radius:8px;background:linear-gradient(#f3da98,#94722d);position:relative;z-index:1}
+.keluar{overflow:hidden;margin:-22px 24px 0;padding-top:10px}
+#strip{display:block;width:100%;animation:cetak 3.5s ease-out}
+@keyframes cetak{from{transform:translateY(-100%)}}
+@media (prefers-reduced-motion:reduce){#strip{animation:none}}
+</style>
+</head>
+<body>
+<main>
+<h1>Bilik Foto Berdua</h1>
+<p>Dua HP, dua kamera, satu strip foto.</p>
+
+<section id="awal">
+  <input id="nama" placeholder="Nama kamu" maxlength="16">
+  <p>Pilih versi bilik</p>
+  <div id="versi" class="baris"></div>
+  <button id="buat" class="utama">Buat bilik (Rp5.000)</button>
+  <p>atau gabung ke bilik pasanganmu, gratis</p>
+  <div class="baris"><input id="kodeBilik" placeholder="Kode bilik" maxlength="6"><button id="gabung">Gabung</button></div>
+  <p id="salahAwal" role="alert"></p>
+</section>
+
+<section id="bayar" hidden>
+  <h2>Kode akses</h2>
+  <ol>
+    <li>Kirim Rp5.000 ke DANA <b id="dana"></b></li>
+    <li><a id="wa" target="_blank" rel="noopener">Kirim bukti lewat WhatsApp</a></li>
+    <li>Masukkan kode akses yang kamu terima.</li>
+  </ol>
+  <button id="salinDana">Salin nomor DANA</button>
+  <input id="akses" placeholder="Kode akses" autocapitalize="characters">
+  <button id="masuk" class="utama">Masuk bilik</button>
+  <button id="balik">Balik</button>
+  <p id="salahKode" role="alert"></p>
+</section>
+
+<section id="bilik" hidden>
+  <p id="info" role="status"></p>
+  <button id="salinLink" hidden>Salin link undangan</button>
+  <div id="kamera"><video id="vAku" autoplay playsinline muted></video><video id="vDia" autoplay playsinline muted></video><b id="hitung"></b></div>
+  <button id="foto" class="utama">Mulai foto 4 pose</button>
+</section>
+
+<section id="hasil" hidden>
+  <div><div class="slot"></div><div class="keluar"><img id="strip" alt="Strip foto kalian"></div></div>
+  <a id="unduh" class="tombol utama" download="bilik-foto.jpg">Simpan strip</a>
+  <button id="ulang">Foto lagi</button>
+</section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+const HASH=["7a3e344bedaa0ac051e5ff28481a61c882a69e9548ffd723d0a958230dfe0b91", "68ab8e812e6e5d94ac9cb174c82067dd4abd5c09a6c3daf2327e18000a058611", "966f5e465804696761a0b1415d7af077393cabedd704a89b6406d1e626ee1dff", "ff9cfa28144a34e93fbb88a399f25c15937a96fe38bdca342a6a1db6f73b9abe", "e1b93c23e85dd5a4a3d055158fdcabb4a4d1c9e2d5ec21801441f6514524dbe3", "a79b50d74b7f2eb5f373e280128ddf7e8254238accd9622cecd944445a4f2735"];
+const DANA='083128538305', WA='62'+DANA.slice(1);
+const VERSI={klasik:['Klasik','#f3efe6','#3b0d10'],minim:['Minimalis','#ffffff','#262626'],taman:['Taman','#dce8f0','#1f3d55']};
+const $=i=>document.getElementById(i);
+const tunggu=ms=>new Promise(r=>setTimeout(r,ms));
+const buka=id=>['awal','bayar','bilik','hasil'].forEach(s=>$(s).hidden=s!==id);
+const info=t=>$('info').textContent=t;
+const nama=()=>$('nama').value.trim()||'Aku';
+let versi='klasik',lokal,peer,conn,tamu=0,kode,dia='Kamu',sibuk=false,foto=[[],[]];
+
+for(const [k,[label]] of Object.entries(VERSI)){
+  const b=document.createElement('button');b.textContent=label;b.setAttribute('aria-pressed',k===versi);
+  b.onclick=()=>{versi=k;for(const o of $('versi').children)o.setAttribute('aria-pressed',o===b)};
+  $('versi').append(b);
+}
+async function cekKode(t){
+  const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t.trim().toUpperCase()));
+  return HASH.includes([...new Uint8Array(h)].map(n=>n.toString(16).padStart(2,'0')).join(''));
+}
+async function nyalakanKamera(){
+  lokal??=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:720}}});
+  $('vAku').srcObject=lokal;
+}
+function tampilDia(s){$('vDia').srcObject=s;$('kamera').classList.add('duet')}
+function sambung(c){
+  conn=c;
+  c.on('open',()=>c.send({t:'hai',nama:nama(),v:versi}));
+  c.on('data',d=>{
+    if(d.t==='hai'){dia=d.nama;if(tamu)versi=d.v;info(`${dia} udah masuk. Siap foto bareng!`)}
+    if(d.t==='mulai'){versi=d.v;sesi(true)}
+    if(d.t==='foto')foto[1-tamu][d.i]=d.d;
+  });
+  c.on('close',()=>{conn=null;$('kamera').classList.remove('duet');info('Dia keluar dari bilik.')});
+}
+const galat=e=>info(e.type==='peer-unavailable'?'Kode bilik nggak ketemu. Cek lagi, dan pastikan dia masih buka halamannya.':'Koneksi bermasalah. Muat ulang, atau coba pakai WiFi.');
+
+async function buatBilik(){
+  try{await nyalakanKamera()}catch{return $('salahKode').textContent='Kamera belum diizinkan. Izinkan dulu, lalu coba lagi.'}
+  const huruf='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  kode=[...crypto.getRandomValues(new Uint8Array(6))].map(n=>huruf[n%huruf.length]).join('');
+  tamu=0;buka('bilik');info('Nyiapin bilik…');
+  peer=new Peer('bfb-'+kode);
+  peer.on('open',()=>{info(`Kode bilik: ${kode}. Kirim ke pasanganmu, atau langsung foto di satu HP.`);$('salinLink').hidden=false});
+  peer.on('connection',sambung);
+  peer.on('call',c=>{c.answer(lokal);c.on('stream',tampilDia)});
+  peer.on('error',galat);
+}
+async function gabung(){
+  kode=$('kodeBilik').value.trim().toUpperCase();
+  if(kode.length!==6)return $('salahAwal').textContent='Kode bilik isinya 6 huruf atau angka.';
+  try{await nyalakanKamera()}catch{return $('salahAwal').textContent='Kamera belum diizinkan. Izinkan dulu, lalu coba lagi.'}
+  tamu=1;buka('bilik');info('Nyambungin…');
+  peer=new Peer();
+  peer.on('open',()=>{sambung(peer.connect('bfb-'+kode,{reliable:true}));peer.call('bfb-'+kode,lokal).on('stream',tampilDia)});
+  peer.on('error',galat);
+}
+function jepret(w){
+  const v=$('vAku'),k=document.createElement('canvas');k.width=w;k.height=540;
+  const g=k.getContext('2d'),s=Math.max(w/v.videoWidth,540/v.videoHeight),cw=w/s,ch=540/s;
+  g.translate(w,0);g.scale(-1,1);
+  g.drawImage(v,(v.videoWidth-cw)/2,(v.videoHeight-ch)/2,cw,ch,0,0,w,540);
+  return k.toDataURL('image/jpeg',.85);
+}
+async function sesi(duet){
+  if(sibuk)return;sibuk=true;buka('bilik');foto=[[],[]];
+  for(let i=0;i<4;i++){
+    for(let n=3;n;n--){$('hitung').textContent=n;await tunggu(900)}
+    $('hitung').textContent='';
+    const d=foto[tamu][i]=jepret(duet?360:720);
+    if(conn?.open)conn.send({t:'foto',i,d});
+    $('kamera').classList.add('kilat');await tunggu(150);$('kamera').classList.remove('kilat');await tunggu(700);
+  }
+  for(let n=0;duet&&n<60&&foto[1-tamu].filter(Boolean).length<4;n++)await tunggu(250);
+  await susun(duet);sibuk=false;
+}
+function bunga(g,x,y,r){
+  const bulat=(px,py,rr,w)=>{g.fillStyle=w;g.beginPath();g.arc(px,py,rr,0,7);g.fill()};
+  bulat(x-r*1.3,y+r*.5,r*.55,'#86ad90');bulat(x+r*1.3,y+r*.7,r*.45,'#86ad90');
+  for(let k=0;k<5;k++)bulat(x+Math.cos(k*1.257)*r*.7,y+Math.sin(k*1.257)*r*.7,r*.62,'#eea3ad');
+  bulat(x,y,r*.4,'#f4c867');
+}
+const muat=src=>new Promise(r=>{const m=new Image();m.onload=()=>r(m);m.onerror=()=>r(null);m.src=src});
+async function susun(duet){
+  await document.fonts.load('italic 600 60px "Cormorant Garamond"').catch(()=>{});
+  const [,kertas,tinta]=VERSI[versi],k=document.createElement('canvas');k.width=800;k.height=2504;
+  const g=k.getContext('2d');g.fillStyle=kertas;g.fillRect(0,0,800,2504);
+  for(let i=0;i<4;i++){
+    const y=40+i*568;g.fillStyle='#bbb';g.fillRect(40,y,720,540);
+    for(const s of duet?[0,1]:[tamu]){
+      const m=foto[s][i]&&await muat(foto[s][i]);
+      if(m)g.drawImage(m,duet?40+s*360:40,y,duet?360:720,540);
+    }
+  }
+  if(versi==='taman')[[55,50],[745,615],[55,1190],[745,1750],[80,2400],[720,2410]].forEach(([x,y],i)=>bunga(g,x,y,i%2?28:38));
+  g.fillStyle=tinta;g.textAlign='center';g.fillRect(340,2312,120,2);
+  g.font='italic 600 64px "Cormorant Garamond",serif';
+  g.fillText(duet?(tamu?`${dia} & ${nama()}`:`${nama()} & ${dia}`):nama(),400,2392,560);
+  g.font='28px Poppins,sans-serif';g.fillText(new Date().toLocaleDateString('id-ID',{dateStyle:'long'}),400,2450);
+  $('strip').src=$('unduh').href=k.toDataURL('image/jpeg',.92);
+  buka('hasil');
+}
+const salin=(tombol,teks)=>navigator.clipboard.writeText(teks).then(()=>tombol.textContent='Tersalin',()=>tombol.textContent=teks);
+$('buat').onclick=()=>buka('bayar');
+$('balik').onclick=()=>buka('awal');
+$('masuk').onclick=async()=>await cekKode($('akses').value)?buatBilik():$('salahKode').textContent='Kode aksesnya belum cocok.';
+$('gabung').onclick=gabung;
+$('foto').onclick=()=>{if(sibuk)return;const duet=!!conn?.open;if(duet)conn.send({t:'mulai',v:versi});sesi(duet)};
+$('ulang').onclick=()=>buka('bilik');
+$('salinDana').onclick=e=>salin(e.target,DANA);
+$('salinLink').onclick=e=>salin(e.target,`${location.origin}${location.pathname}?bilik=${kode}`);
+$('dana').textContent=DANA;
+$('wa').href=`https://wa.me/${WA}?text=${encodeURIComponent('Halo, aku udah transfer DANA Rp5.000 buat Bilik Foto. Minta kode aksesnya ya (bukti transfer aku lampirkan).')}`;
+$('kodeBilik').value=new URLSearchParams(location.search).get('bilik')||'';
+</script>
+</body>
+</html>
